@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>เก็บข้อมูล ตนเองและรถ</title>
+<meta name="theme-color" content="#121826">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="เอกสาร&amp;รถ">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  :root{--ink:#14202E;--soft:#52606D;--line:#E7ECF1;--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px);}
+  *{box-sizing:border-box}
+  /* หน้าแม่ห้ามเลื่อนเด็ดขาด (ไม่งั้น iPhone จะเลื่อนทั้งกรอบตามนิ้ว ทำให้แถบเมนูตกขอบจอ) */
+  html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;}
+  body{position:fixed;inset:0;}
+  html,body{font-family:'Noto Sans Thai',system-ui,-apple-system,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;}
+  body{background:linear-gradient(180deg,#121826 0,#121826 60px,#F3F4F8 60px);overflow:hidden;}
+  /* หน้าเว็บ เก็บข้อมูล ตนเองและรถ เต็มจอ (ไม่มีแถบของ Safari) */
+  /* ล่างสุด: เว้นแค่พอให้แถบเมนูไม่ทับขีด Home ของ iPhone (พื้นขาวต่อกับแถบเมนูเป็นสีเดียวกัน) */
+  /* กล่องครอบ: ยืดเต็มจอด้วย top/bottom (iframe ยืดเองไม่ได้ จึงใส่ในกล่องแล้วให้สูง 100%) */
+  #wrap{position:fixed;left:0;right:0;top:var(--top);bottom:max(0px, calc(var(--bot) - 16px));background:#F3F4F8;display:none;}
+  body.run #wrap{display:block;}
+  #app{display:block;width:100%;height:100%;border:0;background:#F3F4F8;}
+  /* หน้าจอระหว่างโหลด */
+  #splash{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(135deg,#121826,#2F5BEA);color:#fff;z-index:5;transition:opacity .3s;}
+  body.run #splash{display:flex;}
+  body.loaded #splash{opacity:0;pointer-events:none;}
+  #splash img{width:96px;height:96px;border-radius:22px;box-shadow:0 8px 24px rgba(0,0,0,.25);}
+  #splash b{font-size:22px;font-weight:800;}
+  .spin{width:26px;height:26px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite;}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  #slow{display:none;font-size:13px;text-align:center;line-height:1.6;max-width:280px;}
+  #slow a{color:#fff;font-weight:800;}
+  /* ตั้งค่าครั้งแรก */
+  #setup{display:none;position:fixed;inset:0;overflow:auto;background:#F3F4F8;padding:calc(24px + var(--top)) 16px calc(24px + var(--bot));}
+  body.setup #setup{display:block;}
+  .card{max-width:520px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 6px 18px rgba(15,27,42,.08);}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+  .brand img{width:52px;height:52px;border-radius:13px;}
+  .brand h1{margin:0;font-size:21px;font-weight:800;}
+  .brand p{margin:0;font-size:12.5px;color:var(--soft);}
+  .card p{font-size:13.5px;color:var(--soft);line-height:1.6;margin:8px 0 12px;}
+  code{background:#EEF2F6;border-radius:6px;padding:1px 6px;}
+  input{width:100%;font:inherit;font-size:15px;padding:12px;border:1px solid #DCE3EA;border-radius:12px;}
+  button{width:100%;margin-top:12px;border:none;border-radius:12px;padding:13px;font:inherit;font-weight:800;color:#fff;background:linear-gradient(135deg,#121826,#2F5BEA);}
+  .err{color:#C5384A;font-size:12.5px;margin-top:6px;min-height:1em;}
+  .tip{font-size:12px !important;}
+</style>
+</head>
+<body>
+<div id="wrap"><iframe id="app" title="เก็บข้อมูล ตนเองและรถ" allow="camera; clipboard-write"></iframe></div>
+<div id="splash"><img src="icons/icon-192.png" alt=""><b>เก็บข้อมูล ตนเองและรถ</b><div class="spin"></div>
+  <div id="slow">ใช้เวลานานกว่าปกติ… ถ้าหน้าไม่ขึ้น <a href="#" id="openDirect">เปิดแบบเดิม</a></div></div>
+<div id="setup"><div class="card">
+  <div class="brand"><img src="icons/icon-192.png" alt=""><div><h1>เก็บข้อมูล ตนเองและรถ</h1><p>เอกสารส่วนตัว · เอกสารรถ · รอบเช็ค</p></div></div>
+  <b>ตั้งค่าครั้งแรก</b>
+  <p>วางลิงก์เว็บแอป (ลงท้ายด้วย <code>/exec</code>) · ลิงก์เก็บในเครื่องนี้เท่านั้น ไม่ได้อยู่บน GitHub</p>
+  <input id="urlIn" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+  <div class="err" id="urlErr"></div>
+  <button type="button" id="saveBtn">บันทึกลิงก์ แล้วเปิดระบบ</button>
+  <p class="tip">ลิงก์เก็บไว้ในเครื่องนี้เท่านั้น · บน iPhone ให้กด "เพิ่มไปยังหน้าจอโฮม" ก่อน แล้วเปิดจากไอคอนค่อยวางลิงก์ · ต้องการเปลี่ยนลิงก์ภายหลัง เปิดลิงก์นี้แล้วเติม <code>#setup</code> ต่อท้าย</p>
+</div></div>
+<script>
+  var KEY = 'docsCarAppUrl';
+  var RE = /^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+|macros)\/s\/([A-Za-z0-9_-]{20,})\/exec$/;
+  function get(){ try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function set(v){ try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch (e) {} }
+  var b = document.body, frame = document.getElementById('app'), slowTimer = null;
+  // เปลี่ยนลิงก์: เปิดหน้านี้แล้วเติม #setup ต่อท้าย
+  (function(){
+    if (/setup/.test(location.hash)){ set(''); history.replaceState(null, '', location.pathname); }
+  })();
+  function withShell(u){ return u + (u.indexOf('?') === -1 ? '?' : '&') + 'shell=1'; }
+  function load(u){
+    b.classList.remove('loaded'); document.getElementById('slow').style.display = 'none';
+    clearTimeout(slowTimer); slowTimer = setTimeout(function(){ document.getElementById('slow').style.display = 'block'; }, 12000);
+    document.getElementById('openDirect').href = u;
+    frame.src = withShell(u);
+  }
+  frame.addEventListener('load', function(){ if (frame.src){ clearTimeout(slowTimer); b.classList.add('loaded'); } });
+  // หน้า เก็บข้อมูล ตนเองและรถ ในกรอบขอเปลี่ยนหน้า (กดเมนู/ลิงก์) -> โหลดในกรอบเดิม เฉพาะลิงก์ของเว็บแอปตัวเดียวกันเท่านั้น
+  window.addEventListener('message', function(e){
+    var d = e.data || {}, base = get();
+    // หลังอัปเดตเวอร์ชันใหม่ กรอบของ Google บางครั้งค้างเป็นกล่องเล็ก -> หน้าในกรอบแจ้งมา โหลดกรอบใหม่ 1 ครั้ง (กันวน: ไม่เกิน 1 ครั้งต่อ 60 วินาที)
+    if (d.lrtReframe && base && /(\.googleusercontent\.com|script\.google\.com)$/.test(String(e.origin || '').replace(/^https:\/\//, ''))){
+      var now = Date.now(); if (now - (window.__lrtReframeAt || 0) > 60000 && frame.src){ window.__lrtReframeAt = now; var cur = frame.src; frame.src = 'about:blank'; setTimeout(function(){ frame.src = cur; }, 50); }
+      return;
+    }
+    if (!d.lrtNav || !base) return;
+    if (!/(\.googleusercontent\.com|script\.google\.com)$/.test(String(e.origin || '').replace(/^https:\/\//, ''))) return;
+    var u = String(d.lrtNav).replace(/([?&])shell=1(&|$)/, '$1').replace(/[?&]$/, '');
+    if (u.split(/[?#]/)[0] !== base) return;
+    load(u);
+  });
+  function start(){
+    var u = get();
+    if (!RE.test(u)){ b.className = 'setup'; return; }
+    b.className = 'run'; load(u);
+  }
+  document.getElementById('saveBtn').onclick = function(){
+    var v = document.getElementById('urlIn').value.trim().replace(/[?#].*$/, '').replace(/\/dev$/, '/exec');
+    if (!RE.test(v)){ document.getElementById('urlErr').textContent = 'ลิงก์ไม่ถูกต้อง ต้องเป็นลิงก์ script.google.com ที่ลงท้ายด้วย /exec'; return; }
+    set(v); start();
+  };
+  // iPhone แบบเปิดจากไอคอน: iOS คิดความสูงจอสั้นกว่าจริง (หักแถบสถานะด้านบนไปอีกรอบ) -> คำนวณจากขนาดจอเอง
+  var probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)';
+  document.body.appendChild(probe);
+  function fit(){
+    var w = document.getElementById('wrap'), cs = getComputedStyle(probe);
+    var top = parseFloat(cs.paddingTop) || 0, bot = parseFloat(cs.paddingBottom) || 0;
+    var land = window.matchMedia && matchMedia('(orientation: landscape)').matches;
+    var sw = land ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    var sh = land ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    // iOS 26: พื้นที่ที่แอปวาดได้จริง = innerHeight เท่านั้น (เกินนี้จะตกขอบ)
+    var H = window.innerHeight;
+    var gap = Math.max(0, bot - 22); // เว้นใต้แถบเมนูนิดเดียวให้พ้นขีด Home
+    w.style.top = top + 'px'; w.style.bottom = 'auto'; w.style.height = (H - top - gap) + 'px';
+    if (dbg){ var vv = window.visualViewport || {}, r = w.getBoundingClientRect();
+      dbg.textContent = 'inner ' + innerWidth + 'x' + innerHeight + ' | doc ' + document.documentElement.clientHeight + ' | screen ' + screen.width + 'x' + screen.height + ' | vv ' + Math.round(vv.height || 0) + ' off ' + Math.round(vv.offsetTop || 0) + ' | top ' + top + ' bot ' + bot + ' | standalone ' + !!navigator.standalone + ' | frame ' + Math.round(r.top) + '-' + Math.round(r.bottom) + ' | scrollY ' + Math.round(window.scrollY); }
+  }
+  // เปิดด้วย #debug ต่อท้าย = โชว์ตัวเลขขนาดจอ ไว้ส่งให้ช่วยปรับ
+  var dbg = null;
+  // ชั่วคราว: แอปไอคอนโชว์ตัวเลขวัดจอ 25 วินาทีหลังเปิด (ไว้หาสาเหตุแถบเมนูล่าง)
+  if (/debug/.test(location.hash)){ dbg = document.createElement('div'); dbg.style.cssText = 'position:fixed;left:8px;right:8px;top:45%;z-index:99;background:rgba(0,0,0,.8);color:#fff;font:12px/1.5 monospace;padding:8px;border-radius:8px;pointer-events:none'; document.body.appendChild(dbg); var dbgT = setInterval(fit, 500); if (window.visualViewport){ visualViewport.addEventListener('scroll', fit); visualViewport.addEventListener('resize', fit); } if (!/debug/.test(location.hash)) setTimeout(function(){ clearInterval(dbgT); dbg.remove(); dbg = null; }, 25000); }
+  // กันหน้าแม่เลื่อน (ถ้า iOS เลื่อนไปแล้ว ดึงกลับ)
+  window.addEventListener('scroll', function(){ if (window.scrollY) window.scrollTo(0, 0); });
+  fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', function(){ setTimeout(fit, 300); });
+  start();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){});
+</script>
+</body>
+</html>
